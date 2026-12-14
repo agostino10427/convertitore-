@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>PixelForge — Convertitore immagini</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --surface: #11182a;
+      --surface-raised: #151f34;
+      --border: #26334c;
+      --text: #eef3ff;
+      --muted: #9aa8c2;
+      --accent: #8b7bff;
+      --accent-bright: #a99cff;
+      --success: #5ee0ae;
+      --danger: #ff8291;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 38px 20px 56px;
+      background:
+        radial-gradient(ellipse at 50% -18%, rgba(116, 95, 255, .19), transparent 49%),
+        var(--bg);
+      color: var(--text);
+      font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, input, select { font: inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible, .drop-zone:focus-visible {
+      outline: 3px solid rgba(169, 156, 255, .75);
+      outline-offset: 3px;
+    }
+
+    .app { width: min(100%, 1030px); margin: 0 auto; }
+    header { margin: 0 auto 30px; text-align: center; }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 12px;
+      color: var(--accent-bright);
+      font-size: 13px;
+      font-weight: 750;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .brand-mark {
+      display: grid;
+      width: 28px;
+      height: 28px;
+      place-items: center;
+      border: 1px solid rgba(169, 156, 255, .4);
+      border-radius: 9px;
+      background: rgba(139, 123, 255, .14);
+      font-size: 17px;
+      letter-spacing: 0;
+    }
+    h1 { margin: 0; font-size: clamp(29px, 5vw, 43px); letter-spacing: -.045em; line-height: 1.15; }
+    .subtitle { margin: 12px 0 0; color: var(--muted); font-size: 16px; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      gap: 18px;
+      align-items: start;
+    }
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: rgba(17, 24, 42, .94);
+      box-shadow: 0 18px 55px rgba(0, 0, 0, .2);
+    }
+    .main-panel { padding: 20px; }
+    .drop-zone {
+      position: relative;
+      display: flex;
+      min-height: 270px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      overflow: hidden;
+      border: 1px dashed #455678;
+      border-radius: 14px;
+      background: linear-gradient(145deg, rgba(139, 123, 255, .055), rgba(15, 23, 41, .5));
+      text-align: center;
+      transition: border-color .2s, background .2s, transform .2s;
+    }
+    .drop-zone.is-dragging {
+      transform: scale(1.01);
+      border-color: var(--accent-bright);
+      background: rgba(139, 123, 255, .13);
+    }
+    .upload-icon {
+      display: grid;
+      width: 58px;
+      height: 58px;
+      margin-bottom: 15px;
+      place-items: center;
+      border: 1px solid rgba(169, 156, 255, .23);
+      border-radius: 17px;
+      background: rgba(139, 123, 255, .12);
+      color: var(--accent-bright);
+    }
+    .upload-icon svg { width: 27px; height: 27px; }
+    .drop-zone h2 { margin: 0 0 5px; font-size: 18px; letter-spacing: -.02em; }
+    .drop-zone p { margin: 0 0 17px; color: var(--muted); font-size: 14px; }
+    .file-hint { display: block; margin-top: 12px; color: #7887a3; font-size: 12px; }
+    .file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+
+    .button {
+      display: inline-flex;
+      min-height: 43px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 17px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 680;
+      transition: background .18s, border-color .18s, transform .18s, opacity .18s;
+    }
+    .button:hover:not(:disabled) { transform: translateY(-1px); }
+    .button:disabled { cursor: not-allowed; opacity: .46; }
+    .button-primary {
+      background: linear-gradient(135deg, #9988ff, #7866ed);
+      color: #fff;
+      box-shadow: 0 7px 22px rgba(112, 93, 229, .2);
+    }
+    .button-primary:hover:not(:disabled) { background: linear-gradient(135deg, #aa9bff, #8978ff); }
+    .button-secondary { border-color: #35425e; background: #19233a; color: var(--text); }
+    .button-secondary:hover:not(:disabled) { border-color: #647399; background: #202c46; }
+    .button svg { width: 17px; height: 17px; }
+
+    .preview {
+      display: none;
+      margin-top: 17px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      background-color: #0c1220;
+      background-image: linear-gradient(45deg, #151e30 25%, transparent 25%), linear-gradient(-45deg, #151e30 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #151e30 75%), linear-gradient(-45deg, transparent 75%, #151e30 75%);
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+      background-size: 16px 16px;
+    }
+    .preview.visible { display: block; }
+    .preview img { display: block; width: 100%; max-height: 400px; object-fit: contain; }
+    .preview-label {
+      display: flex;
+      min-height: 42px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 13px;
+      border-top: 1px solid rgba(38, 51, 76, .9);
+      background: rgba(11, 16, 32, .9);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .preview-label strong { overflow: hidden; color: var(--text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+
+    .settings { padding: 20px; }
+    .settings h2 { margin: 0 0 18px; font-size: 16px; letter-spacing: -.01em; }
+    .field { margin-bottom: 20px; }
+    .field:last-of-type { margin-bottom: 18px; }
+    .field-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      color: #dce5f8;
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .field-label output { color: var(--accent-bright); font-variant-numeric: tabular-nums; }
+    select, input[type="number"] {
+      width: 100%;
+      height: 43px;
+      padding: 0 12px;
+      border: 1px solid #35425e;
+      border-radius: 9px;
+      background: #0e1628;
+      color: var(--text);
+    }
+    select { cursor: pointer; }
+    input[type="number"]::placeholder { color: #73819c; }
+    .number-wrap { position: relative; }
+    .number-wrap span { position: absolute; top: 50%; right: 12px; color: #7f8eaa; font-size: 12px; transform: translateY(-50%); pointer-events: none; }
+    .number-wrap input { padding-right: 47px; }
+    input[type="range"] {
+      display: block;
+      width: 100%;
+      height: 18px;
+      margin: 8px 0 2px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .range-ends { display: flex; justify-content: space-between; color: #7887a3; font-size: 11px; }
+    .field-note { margin: 6px 0 0; color: #8391aa; font-size: 11px; }
+    .quality-field.is-disabled { opacity: .48; }
+    .quality-field.is-disabled input { cursor: not-allowed; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 19px 0;
+    }
+    .stat {
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid #293650;
+      border-radius: 11px;
+      background: #0e1628;
+    }
+    .stat-label { display: block; margin-bottom: 3px; color: var(--muted); font-size: 11px; }
+    .stat-value { display: block; overflow: hidden; font-size: 16px; font-weight: 730; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+    .stat-value.positive { color: var(--success); }
+    .stats-caption { grid-column: 1 / -1; margin: -4px 1px 0; color: #8391aa; font-size: 11px; }
+    .download { width: 100%; min-height: 47px; }
+    .status { min-height: 21px; margin: 10px 0 0; color: var(--muted); font-size: 12px; text-align: center; }
+    .status.error { color: var(--danger); }
+    .privacy-note { margin: 17px 0 0; color: #7887a3; font-size: 11px; text-align: center; }
+    .privacy-note svg { width: 13px; height: 13px; margin: 0 4px -2px 0; color: var(--success); }
+    footer { margin-top: 23px; color: #66748e; font-size: 12px; text-align: center; }
+
+    @media (max-width: 760px) {
+      body { padding: 28px 15px 40px; }
+      header { margin-bottom: 23px; }
+      .workspace { grid-template-columns: 1fr; }
+      .settings { order: 2; }
+      .main-panel { order: 1; }
+      .drop-zone { min-height: 235px; padding: 22px 15px; }
+    }
+    @media (max-width: 380px) {
+      .main-panel, .settings { padding: 15px; }
+      .subtitle { font-size: 14px; }
+      .stats { gap: 7px; }
+      .stat { padding: 10px; }
+      .stat-value { font-size: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span> PixelForge</div>
+      <h1>Le tue immagini, al meglio.</h1>
+      <p class="subtitle">Converti e ridimensiona in pochi secondi, direttamente nel browser.</p>
+    </header>
+
+    <div class="workspace">
+      <section class="panel main-panel" aria-label="Caricamento e anteprima">
+        <div class="drop-zone" id="drop-zone" role="button" tabindex="0" aria-label="Trascina un'immagine qui oppure scegli un file">
+          <input class="file-input" id="file-input" type="file" accept="image/*" aria-label="Scegli un'immagine">
+          <div class="upload-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"></path>
+              <path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"></path>
+            </svg>
+          </div>
+          <h2>Trascina qui la tua immagine</h2>
+          <p>oppure</p>
+          <button class="button button-secondary" id="choose-button" type="button">Scegli un file</button>
+          <span class="file-hint">JPG, PNG, WebP e altri formati immagine supportati dal browser</span>
+        </div>
+
+        <div class="preview" id="preview">
+          <img id="preview-image" alt="Anteprima dell'immagine selezionata">
+          <div class="preview-label">
+            <strong id="preview-name">Nessun file</strong>
+            <span id="preview-dimensions"></span>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel settings" aria-label="Impostazioni di conversione">
+        <h2>Impostazioni</h2>
+        <div class="field">
+          <label class="field-label" for="format">Formato di uscita</label>
+          <select id="format">
+            <option value="image/jpeg">JPG</option>
+            <option value="image/webp">WebP</option>
+            <option value="image/png">PNG</option>
+          </select>
+        </div>
+
+        <div class="field quality-field" id="quality-field">
+          <label class="field-label" for="quality">
+            Qualità
+            <output id="quality-value" for="quality">85%</output>
+          </label>
+          <input id="quality" type="range" min="10" max="100" step="1" value="85">
+          <div class="range-ends"><span>10%</span><span>100%</span></div>
+          <p class="field-note" id="quality-note">Valori più alti mantengono più dettagli.</p>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="max-width">Larghezza massima <span style="color:#8391aa;font-weight:450">(opzionale)</span></label>
+          <div class="number-wrap">
+            <input id="max-width" type="number" inputmode="numeric" min="1" max="100000" step="1" placeholder="Es. 1920" aria-describedby="width-note">
+            <span>px</span>
+          </div>
+          <p class="field-note" id="width-note">L'immagine non verrà ingrandita.</p>
+        </div>
+
+        <div class="stats" aria-live="polite">
+          <div class="stat">
+            <span class="stat-label">Peso originale</span>
+            <strong class="stat-value" id="original-size">—</strong>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Peso finale</span>
+            <strong class="stat-value" id="final-size">—</strong>
+          </div>
+          <p class="stats-caption" id="savings"></p>
+        </div>
+
+        <button class="button button-primary download" id="download-button" type="button" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 4v11m0 0 4-4m-4 4-4-4"></path>
+            <path d="M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"></path>
+          </svg>
+          Scarica immagine
+        </button>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+        <p class="privacy-note">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <rect x="3" y="7" width="10" height="7" rx="1.5"></rect>
+            <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"></path>
+          </svg>
+          I tuoi file restano sul tuo dispositivo.
+        </p>
+      </aside>
+    </div>
+    <footer>Conversione privata, senza upload e senza attese.</footer>
+  </main>
+
+  <script>
+    (() => {
+      const fileInput = document.getElementById("file-input");
+      const dropZone = document.getElementById("drop-zone");
+      const chooseButton = document.getElementById("choose-button");
+      const formatSelect = document.getElementById("format");
+      const qualityInput = document.getElementById("quality");
+      const qualityValue = document.getElementById("quality-value");
+      const qualityField = document.getElementById("quality-field");
+      const qualityNote = document.getElementById("quality-note");
+      const widthInput = document.getElementById("max-width");
+      const preview = document.getElementById("preview");
+      const previewImage = document.getElementById("preview-image");
+      const previewName = document.getElementById("preview-name");
+      const previewDimensions = document.getElementById("preview-dimensions");
+      const originalSize = document.getElementById("original-size");
+      const finalSize = document.getElementById("final-size");
+      const savings = document.getElementById("savings");
+      const downloadButton = document.getElementById("download-button");
+      const status = document.getElementById("status");
+
+      let selectedFile = null;
+      let sourceUrl = null;
+      let outputUrl = null;
+      let outputBlob = null;
+      let conversionId = 0;
+      let dragDepth = 0;
+
+      function formatBytes(bytes) {
+        if (!Number.isFinite(bytes) || bytes < 0) return "—";
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function setStatus(message, isError = false) {
+        status.textContent = message;
+        status.classList.toggle("error", isError);
+      }
+
+      function updateQualityState() {
+        const isPng = formatSelect.value === "image/png";
+        qualityInput.disabled = isPng;
+        qualityField.classList.toggle("is-disabled", isPng);
+        qualityNote.textContent = isPng
+          ? "Il formato PNG è senza perdita: la qualità non si applica."
+          : "Valori più alti mantengono più dettagli.";
+      }
+
+      function invalidateOutput() {
+        conversionId += 1;
+        if (outputUrl) URL.revokeObjectURL(outputUrl);
+        outputUrl = null;
+        outputBlob = null;
+        downloadButton.disabled = true;
+        finalSize.textContent = "—";
+        savings.textContent = "";
+      }
+
+      function makeFilename(file, mimeType) {
+        const extension = mimeType === "image/jpeg" ? "jpg" : mimeType === "image/webp" ? "webp" : "png";
+        const base = file.name.replace(/\.[^.]+$/, "") || "immagine";
+        return `${base}-convertita.${extension}`;
+      }
+
+      function loadImage(url) {
+        return new Promise((resolve, reject) => {
+          const image = new Image();
+          image.onload = () => resolve(image);
+          image.onerror = () => reject(new Error("Impossibile leggere questa immagine. Scegli un file immagine valido."));
+          image.src = url;
+        });
+      }
+
+      function canvasToBlob(canvas, mimeType, quality) {
+        return new Promise((resolve, reject) => {
+          canvas.toBlob((blob) => {
+            if (!blob) {
+              reject(new Error("Il browser non è riuscito a convertire l'immagine in questo formato."));
+              return;
+            }
+            if (blob.type !== mimeType) {
+              reject(new Error("Questo formato non è supportato dal browser. Prova JPG o PNG."));
+              return;
+            }
+            resolve(blob);
+          }, mimeType, quality);
+        });
+      }
+
+      async function convert() {
+        if (!selectedFile) return;
+        invalidateOutput();
+        const thisConversion = ++conversionId;
+        setStatus("Conversione in corso…");
+        downloadButton.disabled = true;
+
+        try {
+          const image = await loadImage(sourceUrl);
+          if (thisConversion !== activeConversion) return;
+
+          const rawMaxWidth = widthInput.value.trim();
+          const maxWidth = rawMaxWidth ? Number(rawMaxWidth) : Infinity;
+          if (rawMaxWidth && (!Number.isInteger(maxWidth) || maxWidth < 1 || maxWidth > 100000)) {
+            throw new Error("Inserisci una larghezza massima intera tra 1 e 100.000 pixel.");
+          }
+
+          const scale = Number.isFinite(maxWidth) && image.naturalWidth > maxWidth
+            ? maxWidth / image.naturalWidth
+            : 1;
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          const context = canvas.getContext("2d");
+          if (!context) throw new Error("Il browser non supporta la conversione di immagini.");
+
+          const mimeType = formatSelect.value;
+          if (mimeType === "image/jpeg") {
+            context.fillStyle = "#ffffff";
+            context.fillRect(0, 0, canvas.width, canvas.height);
+          }
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+          const quality = Number(qualityInput.value) / 100;
+          const blob = await canvasToBlob(canvas, mimeType, quality);
+          if (thisConversion !== conversionId) return;
+
+          outputBlob = blob;
+          outputUrl = URL.createObjectURL(blob);
+          previewImage.src = outputUrl;
+          previewName.textContent = makeFilename(selectedFile, mimeType);
+          previewDimensions.textContent = `${canvas.width} × ${canvas.height} px`;
+          originalSize.textContent = formatBytes(selectedFile.size);
+          finalSize.textContent = formatBytes(blob.size);
+          const difference = selectedFile.size - blob.size;
+          savings.textContent = difference > 0
+            ? `Risparmio del ${Math.round((difference / selectedFile.size) * 100)}% rispetto all'originale`
+            : difference < 0
+              ? `Il file finale è più grande di ${formatBytes(Math.abs(difference))}`
+              : "Peso uguale all'originale";
+          savings.style.color = difference > 0 ? "var(--success)" : "";
+          downloadButton.disabled = false;
+          setStatus("Immagine pronta per il download.");
+          canvas.width = 0;
+          canvas.height = 0;
+        } catch (error) {
+          if (thisConversion !== conversionId) return;
+          setStatus(error instanceof Error ? error.message : "Si è verificato un errore durante la conversione.", true);
+        }
+      }
+
+      function useFile(file) {
+        if (!file) return;
+        if (!file.type.startsWith("image/")) {
+          setStatus("Scegli un file immagine valido.", true);
+          return;
+        }
+        selectedFile = file;
+        if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+        sourceUrl = URL.createObjectURL(file);
+        preview.classList.add("visible");
+        previewImage.src = sourceUrl;
+        previewName.textContent = file.name;
+        previewDimensions.textContent = "Caricamento…";
+        originalSize.textContent = formatBytes(file.size);
+        invalidateOutput();
+        setStatus("");
+
+        loadImage(sourceUrl).then((image) => {
+          if (selectedFile !== file) return;
+          previewDimensions.textContent = `${image.naturalWidth} × ${image.naturalHeight} px`;
+          convert();
+        }).catch((error) => {
+          if (selectedFile === file) setStatus(error.message, true);
+        });
+      }
+
+      chooseButton.addEventListener("click", () => fileInput.click());
+      dropZone.addEventListener("click", (event) => {
+        if (event.target !== chooseButton && !event.target.closest("button")) fileInput.click();
+      });
+      dropZone.addEventListener("keydown", (event) => {
+        if ((event.key === "Enter" || event.key === " ") && event.target === dropZone) {
+          event.preventDefault();
+          fileInput.click();
+        }
+      });
+      fileInput.addEventListener("change", () => {
+        useFile(fileInput.files && fileInput.files[0]);
+        fileInput.value = "";
+      });
+
+      ["dragenter", "dragover"].forEach((eventName) => {
+        dropZone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "copy";
+          dragDepth += eventName === "dragenter" ? 1 : 0;
+          dropZone.classList.add("is-dragging");
+        });
+      });
+      dropZone.addEventListener("dragleave", (event) => {
+        event.preventDefault();
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) dropZone.classList.remove("is-dragging");
+      });
+      dropZone.addEventListener("drop", (event) => {
+        event.preventDefault();
+        dragDepth = 0;
+        dropZone.classList.remove("is-dragging");
+        useFile(event.dataTransfer.files && event.dataTransfer.files[0]);
+      });
+
+      qualityInput.addEventListener("input", () => {
+        qualityValue.value = `${qualityInput.value}%`;
+        qualityValue.textContent = `${qualityInput.value}%`;
+        if (selectedFile) convert();
+      });
+      formatSelect.addEventListener("change", () => {
+        updateQualityState();
+        if (selectedFile) convert();
+      });
+      widthInput.addEventListener("input", () => {
+        if (selectedFile) convert();
+      });
+      downloadButton.addEventListener("click", () => {
+        if (!outputBlob || !outputUrl || !selectedFile) return;
+        const link = document.createElement("a");
+        link.href = outputUrl;
+        link.download = makeFilename(selectedFile, formatSelect.value);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      });
+
+      window.addEventListener("beforeunload", () => {
+        if (sourceUrl) URL.revokeObjectURL(sourceUrl);
+        if (outputUrl) URL.revokeObjectURL(outputUrl);
+      });
+
+      updateQualityState();
+    })();
+  </script>
+</body>
+</html>
